@@ -1,7 +1,10 @@
 package com.newgen.ems.app;
 
 import com.newgen.ems.model.*;
+import com.newgen.ems.repository.EmployeeNotFoundException;
 import com.newgen.ems.repository.EmployeeRepository;
+
+import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
@@ -26,12 +29,11 @@ public class Main {
 
         //Linear search by id
         int searchId = 101;
-        Employee found = employeeRepository.findById(searchId);
-        if(found != null){
-            System.out.println("Found Employee " + searchId + ": " + found.designation());
-        }
-        else{
-            System.out.println("No Employee with id " + searchId + " was found.");
+        try {
+            Employee found = employeeRepository.findById(searchId);
+            System.out.println("Found employee "+ searchId + ": " + found.designation());
+        }catch (EmployeeNotFoundException e){
+            System.out.println(e.getMessage());
         }
 
         char performanceGrade = 'A';
@@ -59,10 +61,95 @@ public class Main {
             yearToDate += manager.calculateMonthlySalary();
         }
         System.out.printf("%n%s year-to-date earnings after 12 months: %.2f%n", manager.getName(), yearToDate);
-        System.out.println();
-        System.out.println("Default ObjecttoString() (we'll fix this in section 15): " + manager);
+
+        runConsoleMenu(employeeRepository);
 
 
+    }
+
+    private static void runConsoleMenu(EmployeeRepository employeeRepository){
+
+        try(Scanner sc = new Scanner(System.in)){
+            boolean running = true;
+            while(running){
+                System.out.println();
+                System.out.println("1. Add new Employee");
+                System.out.println("2. Find employee by id");
+                System.out.println("3. List all employees");
+                System.out.println("4. Exit");
+                System.out.println("Please choose an option");
+
+                int choice = sc.nextInt();
+                sc.nextLine();
+
+                switch (choice){
+                    case 1 -> addEmployeeFromConsole(sc, employeeRepository);
+                    case 2 -> {
+                        System.out.println("Enter employee id: ");
+                        try {
+                            int id = Integer.parseInt(sc.nextLine().trim());
+                            printPayslip(employeeRepository.findById(id));
+                        }catch (EmployeeNotFoundException e){
+                            System.out.println(e.getMessage());
+                        }
+                    }
+                    case 3 -> {
+                        for(Employee employee : employeeRepository.findAll()){
+                            printPayslip(employee);
+                        }
+                    }
+                    case 4 -> {
+                        running = false;
+                    }
+                    default ->  System.out.println("Invalid choice");
+                }
+            }
+        }
+
+    }
+
+    private static void  addEmployeeFromConsole(Scanner sc, EmployeeRepository employeeRepository) {
+        System.out.println("Employee id: ");
+        int id = Integer.parseInt(sc.nextLine().trim());
+
+        System.out.println("Name: ");
+        String name = sc.nextLine().trim();
+
+        System.out.println("Department: ");
+        String department = sc.nextLine().trim();
+
+        System.out.println("Base Salary: ");
+        double baseSalary = Double.parseDouble(sc.nextLine().trim());
+
+        System.out.println("1. Manager 2. Developer 3. Intern");
+        System.out.println("Employee type: ");
+        int type = Integer.parseInt(sc.nextLine().trim());
+
+        Employee newEmployee = switch (type){
+
+        case 1 -> {
+            System.out.print("Team size: ");
+            int teamSize = Integer.parseInt(sc.nextLine().trim());
+            yield new Manager(id, name, department, baseSalary, teamSize);
+        }
+
+        case 2 -> {
+            System.out.print("Primary Language: ");
+            String language = sc.nextLine().trim();
+            yield new Developer(id, name, department, baseSalary, language);
+        }
+
+        default -> {
+            System.out.println("Mentor Name: ");
+            String mentorName = sc.nextLine().trim();
+            yield new Intern(id, name, department, baseSalary, mentorName);
+        }
+
+        };
+
+        employeeRepository.add(newEmployee);
+        System.out.println("Employee with id " + id + " has been added.");
+        printPayslip(newEmployee);
     }
 
     public static void printPayslip(Employee employee){
